@@ -5,13 +5,13 @@ import { MatTableModule } from '@angular/material/table';
 import { RaceResultsDialogData, RaceResultsDialogEntry } from '../../models/dialog.models';
 
 @Component({
-  selector: 'app-dialog-2025-race-results',
+  selector: 'app-dialog-race-results',
   imports: [MatDialogModule, MatButtonModule, MatTableModule],
-  templateUrl: './dialog-2025-race-results.component.html',
-  styleUrl: './dialog-2025-race-results.component.scss',
+  templateUrl: './dialog-race-results.component.html',
+  styleUrl: './dialog-race-results.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class Dialog2025RaceResultsComponent {
+export class DialogRaceResultsComponent {
   data = inject<RaceResultsDialogData>(MAT_DIALOG_DATA);
 
   season: number;
@@ -33,6 +33,11 @@ export class Dialog2025RaceResultsComponent {
     this.season = data.season;
     this.raceData = data.raceData;
     this.race = data.race;
+  }
+
+  /** Algunos pilotos no tienen foto publicada: mejor sin imagen que con el icono roto. */
+  hideImage(event: Event): void {
+    (event.target as HTMLImageElement).style.visibility = 'hidden';
   }
 
   getDriverImageUrl(driverName: string): string {

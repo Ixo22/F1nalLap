@@ -20,6 +20,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { Color, LegendPosition, NgxChartsModule, ScaleType } from '@swimlane/ngx-charts';
 import { F1ApiService } from '../../services/f1-api.service';
+import { latestSeason } from '../../utils/season';
 
 interface DriverRow {
   piloto: string;
@@ -77,10 +78,12 @@ export class CompararComponent implements OnInit {
   private f1Api = inject(F1ApiService);
   private destroyRef = inject(DestroyRef);
 
+  readonly maxSeason = latestSeason();
+
   temporadaControl = new FormControl<number | null>(null, [
     Validators.required,
     Validators.min(1950),
-    Validators.max(2025),
+    Validators.max(this.maxSeason),
   ]);
 
   pilotos = signal<DriverRow[]>([]);
