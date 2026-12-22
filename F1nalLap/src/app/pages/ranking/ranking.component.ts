@@ -16,13 +16,12 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTableModule } from '@angular/material/table';
 import { MatDialog } from '@angular/material/dialog';
 
-import { Dialog2025RaceResultsComponent } from '../../components/dialog-2025-race-results/dialog-2025-race-results.component';
+import { DialogRaceResultsComponent } from '../../components/dialog-race-results/dialog-race-results.component';
 import { F1ApiService } from '../../services/f1-api.service';
 import { OverlayStateService } from '../../layout/overlay-state.service';
 import { ConstructorStanding, DriverStanding } from '../../models/f1-api.models';
+import { latestSeason } from '../../utils/season';
 import teamsJson from '../../../assets/json/teams.json';
-
-const SEASON = 2025;
 
 /** Ranking item (pilotos / equipos) */
 interface DisplayItem {
@@ -75,6 +74,9 @@ export class RankingComponent implements OnInit {
 
   private teamsData = teamsJson.response as TeamResponse[];
 
+  /** Temporada que se muestra: siempre la última con resultados. */
+  public readonly season = latestSeason();
+
   public items: WritableSignal<DisplayItem[]> = signal([]);
   public carreras: WritableSignal<DisplayRace[]> = signal([]);
   public isDrivers: WritableSignal<boolean> = signal(true);
@@ -99,7 +101,7 @@ export class RankingComponent implements OnInit {
     this.isDrivers.set(true);
     this.carreras.set([]);
     this.f1Api
-      .getDriverStandings(SEASON)
+      .getDriverStandings(this.season)
       .pipe(map((list) => list.map((ds) => this.mapDriver(ds))))
       .subscribe((data) => this.items.set(data));
   }
@@ -109,7 +111,7 @@ export class RankingComponent implements OnInit {
     this.isDrivers.set(false);
     this.carreras.set([]);
     this.f1Api
-      .getConstructorStandings(SEASON)
+      .getConstructorStandings(this.season)
       .pipe(map((list) => list.map((cs) => this.mapConstructor(cs))))
       .subscribe((data) => this.items.set(data));
   }
@@ -119,7 +121,7 @@ export class RankingComponent implements OnInit {
     this.isDrivers.set(false);
     this.items.set([]);
 
-    forkJoin([this.f1Api.getSeasonResults(SEASON), this.f1Api.getCircuits()])
+    forkJoin([this.f1Api.getSeasonResults(this.season), this.f1Api.getCircuits()])
       .pipe(
         map(([races, circuits]) =>
           races.map((race) => {
@@ -144,7 +146,7 @@ export class RankingComponent implements OnInit {
   openDialog(round: string, race: string) {
     this.overlayState.setOpen(true);
 
-    this.f1Api.getRaceResults(SEASON, round).subscribe((results) => {
+    this.f1Api.getRaceResults(this.season, round).subscribe((results) => {
       const raceData = [
         {
           raceName: race,
@@ -159,14 +161,29 @@ export class RankingComponent implements OnInit {
         },
       ];
 
-      const dialogRef = this.dialog.open(Dialog2025RaceResultsComponent, {
-        data: { season: SEASON, round, race, raceData },
+      const dialogRef = this.dialog.open(DialogRaceResultsComponent, {
+        data: { season: this.season, round, race, raceData },
       });
 
       dialogRef.afterClosed().subscribe(() => {
         this.overlayState.setOpen(false);
       });
     });
+  }
+
+  /** Los pilotos sin foto publicada muestran sus iniciales. */
+  onDriverImageError(driver: DisplayItem) {
+    this.items.update((list) =>
+      list.map((it) => (it === driver ? { ...it, imageUrl: undefined } : it))
+    );
+  }
+
+  initials(name = ''): string {
+    return name
+      .split(' ')
+      .map((word) => word[0] ?? '')
+      .join('')
+      .slice(0, 3);
   }
 
   private mapDriver(ds: DriverStanding): DisplayItem {

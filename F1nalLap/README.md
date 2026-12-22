@@ -1,6 +1,6 @@
-# F1nalLap — documentación técnica
+# F1nalLap — documentación del front
 
-Aplicación Angular que consume la API pública de Fórmula 1 [Ergast/jolpi.ca](https://api.jolpi.ca/ergast/) para mostrar clasificaciones, calendario, resultados y comparativas de pilotos/equipos, además de un simulador de estrategias de neumáticos. La descripción del producto está en el [README de la raíz del repositorio](../README.md); este documento cubre cómo desarrollar y mantener el proyecto.
+Aplicación Angular que consume la [API propia de F1nalLap](../backend) (Java 21 y Spring Boot) para mostrar clasificaciones, calendario, resultados y comparativas, además del simulador de estrategias de neumáticos. El front no llama a ninguna API de datos externa. La visión general del proyecto está en el [README de la raíz](../README.md).
 
 ## Requisitos
 
@@ -14,17 +14,27 @@ npm install
 npm start        # ng serve, http://localhost:4200
 ```
 
+En desarrollo, el front espera la API en `http://localhost:8080`. Para levantarla con su base de datos:
+
+```bash
+cd ../backend
+docker compose up --build
+```
+
 ## Arquitectura
 
 - **Componentes de página** (`src/app/pages/`): standalone, uno por ruta (`home`, `temp-actual`, `last-temps`, `memorable-temps`, `circuits`, `ranking`, `comparar`). Lazy-loaded desde `app.routes.ts`.
-- **`F1ApiService`** (`src/app/services/f1-api.service.ts`): único punto de acceso a la API de Ergast/jolpi.ca (clasificaciones, calendario, resultados de carrera). Todas las peticiones capturan errores de red y resuelven a un array vacío en vez de propagar la excepción.
-- **`EstrategiasService`** (`src/app/services/strategies.service.ts`): lógica pura del simulador de estrategias de neumáticos (degradación por compuesto y fase, generación y comparación de estrategias válidas para un circuito).
-- **Modelos** (`src/app/models/`): tipos compartidos de la respuesta de la API (`f1-api.models.ts`), del dominio del simulador (`estrategia.models.ts`), de los circuitos (`circuit.models.ts`) y de los datos que reciben los diálogos de resultados (`dialog.models.ts`).
-- **`src/environments/`**: `environment.ts` (desarrollo) y `environment.prod.ts` (producción, activado vía `fileReplacements` en `angular.json`). Ahí vive `f1ApiBaseUrl`, la única configuración de entorno del proyecto.
+- **`F1ApiService`** (`src/app/services/f1-api.service.ts`): cliente de la API para clasificaciones, calendario, resultados y circuitos. Traduce sus respuestas a los modelos que usan los componentes y, si hay un error de red, devuelve una lista vacía en vez de propagar la excepción.
+- **`EstrategiasService`** (`src/app/services/strategies.service.ts`): cliente del simulador. El cálculo se hace en el backend.
+- **Modelos** (`src/app/models/`): respuestas de la API (`api.models.ts`) y tipos que usan las vistas (`f1-api.models.ts`, `estrategia.models.ts`, `circuit.models.ts`, `dialog.models.ts`).
+- **`latestSeason()`** (`src/app/utils/season.ts`): temporada que se muestra por defecto. Hasta abril es la del año anterior, porque la nueva acaba de empezar.
+- **`src/environments/`**: `environment.ts` (desarrollo) y `environment.prod.ts` (producción, activado vía `fileReplacements` en `angular.json`). Ahí vive `apiBaseUrl`, la única configuración de entorno del proyecto.
 
-## Dependencia de la API externa
+## De dónde salen los datos
 
-Toda la app depende de `https://api.jolpi.ca/ergast/f1` (un espejo público y gratuito de la histórica API de Ergast). No requiere API key, pero tampoco documenta límites de rate de forma oficial ni ofrece SLA — si empieza a devolver errores o va lento, no hay nada que se pueda hacer del lado de la app salvo lo que ya hace `F1ApiService` (degradar a lista vacía). No hay caché de respuestas: cada vez que se entra en una vista se repite la petición.
+El backend los descarga de [Jolpica](https://api.jolpi.ca/ergast/), los guarda en PostgreSQL y los sirve con caché HTTP: 7 días para las temporadas terminadas y 10 minutos para la actual. Si Jolpica falla, la API sigue sirviendo lo último guardado.
+
+Las fotos de pilotos, los logos y algunas imágenes sí se cargan desde sitios externos. Si un piloto no tiene foto publicada, la clasificación muestra sus iniciales.
 
 ## Scripts disponibles
 
@@ -44,17 +54,18 @@ Para cobertura de tests: `ng test --code-coverage` (reporte HTML en `coverage/f1
 
 ## CI
 
-`.github/workflows/ci.yml` corre en cada push/PR contra `main`: instalación, lint, tests con cobertura y build de producción.
+`.github/workflows/ci.yml` corre en cada push y pull request a `main`. Si cambia el front: instalación, lint, tests con cobertura y build de producción. Si cambia el backend: `./mvnw verify`.
 
 ## Despliegue
 
-Netlify construye con `ng build --configuration production` y publica `dist/f1nal-lap/browser` (ver `netlify.toml` en la raíz del repositorio). El proyecto no usa SSR: todo es un SPA estático.
+Netlify construye con `ng build --configuration production` y publica `dist/f1nal-lap/browser` (ver `netlify.toml`). No usa SSR: es una SPA estática.
 
 ## Simulador de estrategias
 
-`EstrategiasService` modela tres compuestos de neumático (`blandos`, `medios`, `duros`), cada uno con una vida útil máxima y una degradación por vuelta que varía según la fase del stint (inicial / media / final). Dado un circuito:
+La pantalla del simulador llama a tres endpoints de `/api/v1/circuits/{circuito}`:
 
-- `calcularMejoresEstrategias` genera todas las combinaciones de 2 o 3 stints que sean legales (mínimo de vueltas por compuesto, al menos dos compuestos distintos) y devuelve las 3 mejores por tiempo total simulado, o un resultado de error si ninguna es viable para ese número de vueltas.
-- `simularEstrategiaLibre` calcula el tiempo total de una estrategia que arma el propio usuario en la pantalla de simulador, aplicando una penalización de degradación agresiva si algún stint supera la vida útil del compuesto elegido.
+- `GET /strategies/best`: las 3 mejores estrategias. El backend genera las combinaciones válidas de 2 y 3 stints, con al menos dos compuestos distintos, y las ordena por tiempo total simulado.
+- `POST /strategies/simulate`: tiempo total de una estrategia definida por el usuario, con penalización si un stint supera la vida útil del neumático.
+- `GET /degradation`: degradación vuelta a vuelta de un stint, para la gráfica.
 
-Los valores de vida útil y rangos de degradación por fase son estimaciones manuales (no proceden de datos reales de neumáticos), documentadas como constantes en la parte superior de `strategies.service.ts`.
+Los valores de vida útil y degradación son estimaciones manuales, no datos reales de neumáticos. Están en [`application.yml`](../backend/src/main/resources/application.yml), bajo `strategy`.

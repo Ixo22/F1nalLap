@@ -96,4 +96,13 @@ class StrategySimulatorTest {
 		assertThat(StrategySimulator.format(83_004)).isEqualTo("1:23.004");
 	}
 
+	/** Candidates have two or three stints, so the race is always solved with one or two stops. */
+	@Test
+	void bestStrategiesUseOneOrTwoStops() {
+		List<StrategyResult> best = simulator.best(57, 92_608, new SplittableRandom(1));
+
+		assertThat(best).isNotEmpty()
+			.allSatisfy(result -> assertThat(result.stops()).isBetween(1, 2));
+	}
+
 }

@@ -4,6 +4,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 
 import { RankingComponent } from './ranking.component';
+import { latestSeason } from '../../utils/season';
 import { F1ApiService } from '../../services/f1-api.service';
 import { OverlayStateService } from '../../layout/overlay-state.service';
 import {
@@ -70,11 +71,16 @@ describe('RankingComponent', () => {
     });
   });
 
-  it('loads driver standings by default', () => {
+  it('loads the driver standings of the latest season by default', () => {
+    // Hasta abril se muestra la temporada anterior: la nueva aún no tiene resultados.
+    expect(latestSeason(new Date(2026, 11, 22))).toBe(2026);
+    expect(latestSeason(new Date(2027, 2, 31))).toBe(2026);
+    expect(latestSeason(new Date(2027, 3, 1))).toBe(2027);
+
     const fixture = TestBed.createComponent(RankingComponent);
     fixture.detectChanges();
 
-    expect(f1ApiSpy.getDriverStandings).toHaveBeenCalledWith(2025);
+    expect(f1ApiSpy.getDriverStandings).toHaveBeenCalledWith(latestSeason());
     expect(fixture.componentInstance.isDrivers()).toBeTrue();
     expect(fixture.componentInstance.items()).toEqual([
       jasmine.objectContaining({ driverName: 'Max Verstappen', teamName: 'Red Bull' }),
@@ -87,7 +93,7 @@ describe('RankingComponent', () => {
 
     queryParams$.next({ view: 'teams' });
 
-    expect(f1ApiSpy.getConstructorStandings).toHaveBeenCalledWith(2025);
+    expect(f1ApiSpy.getConstructorStandings).toHaveBeenCalledWith(latestSeason());
     expect(fixture.componentInstance.isDrivers()).toBeFalse();
     expect(fixture.componentInstance.items()).toEqual([
       jasmine.objectContaining({ teamName: 'Red Bull', points: '400' }),
@@ -100,7 +106,7 @@ describe('RankingComponent', () => {
 
     queryParams$.next({ view: 'races' });
 
-    expect(f1ApiSpy.getSeasonResults).toHaveBeenCalledWith(2025);
+    expect(f1ApiSpy.getSeasonResults).toHaveBeenCalledWith(latestSeason());
     expect(fixture.componentInstance.carreras()).toEqual([
       jasmine.objectContaining({
         round: '1',
@@ -110,7 +116,7 @@ describe('RankingComponent', () => {
     ]);
   });
 
-  it('uses a specific image URL for Franco Colapinto', () => {
+  it('uses a specific photo for Colapinto and falls back to initials if it fails', () => {
     f1ApiSpy.getDriverStandings.and.returnValue(
       of([
         {
@@ -123,7 +129,14 @@ describe('RankingComponent', () => {
     const fixture = TestBed.createComponent(RankingComponent);
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.items()[0].imageUrl).toContain('colapinto.jpg');
+    const [driver] = fixture.componentInstance.items();
+    expect(driver.imageUrl).toContain('colapinto.jpg');
+
+    fixture.componentInstance.onDriverImageError(driver);
+    fixture.detectChanges();
+
+    const initials = fixture.nativeElement.querySelector('.driver-initials');
+    expect(initials.textContent.trim()).toBe('FC');
   });
 
   it('opens the overlay state while the race result dialog is open, and closes it after', () => {
