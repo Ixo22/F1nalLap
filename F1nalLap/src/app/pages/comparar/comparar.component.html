@@ -15,7 +15,7 @@
           <mat-error> El número de temporada no puede ser menor a 1950 </mat-error>
         }
         @if (temporadaControl.hasError('max')) {
-          <mat-error> El número de temporada no puede ser mayor a 2025 </mat-error>
+          <mat-error> El número de temporada no puede ser mayor a {{ maxSeason }} </mat-error>
         }
         @if (temporadaControl.hasError('required')) {
           <mat-error> La temporada es requerida </mat-error>

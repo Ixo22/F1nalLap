@@ -1,6 +1,6 @@
 <div class="contenedor-section">
   <section>
-    <h2 style="text-align: center">Ranking de F1 – Temporada 2025</h2>
+    <h2 style="text-align: center">Ranking de F1 – Temporada {{ season }}</h2>
 
     <div class="buttons">
       <button [routerLink]="['/ranking']" [queryParams]="{ view: 'drivers' }">
@@ -20,7 +20,18 @@
             <div [ngClass]="isDrivers() ? 'driver' : 'team'">
               <!-- Imagen piloto -->
               @if (isDrivers()) {
-                <img class="driver-img" [src]="it.imageUrl" [alt]="it.driverName" />
+                @if (it.imageUrl) {
+                  <img
+                    class="driver-img"
+                    [src]="it.imageUrl"
+                    [alt]="it.driverName"
+                    (error)="onDriverImageError(it)"
+                  />
+                } @else {
+                  <span class="driver-img driver-initials" aria-hidden="true">{{
+                    initials(it.driverName)
+                  }}</span>
+                }
               }
               <!-- Logo equipo -->
               @if (!isDrivers() && it.logoUrl) {

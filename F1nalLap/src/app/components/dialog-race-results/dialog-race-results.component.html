@@ -6,7 +6,12 @@
       @for (res of data.raceData[0].results; track res) {
         <div class="driver-card">
           <!-- Foto del piloto -->
-          <img class="driver-img" [src]="getDriverImageUrl(res.driver)" [alt]="res.driver" />
+          <img
+            class="driver-img"
+            [src]="getDriverImageUrl(res.driver)"
+            [alt]="res.driver"
+            (error)="hideImage($event)"
+          />
           <div class="driver-details">
             <div class="driver-header">
               <span class="position">#{{ res.position }}</span>
