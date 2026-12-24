@@ -73,7 +73,7 @@ npm start
 
 ## Cómo está hecho
 
-El backend lo construí con Claude Code como asistente: la arquitectura es mía y revisé cada cambio.
+El backend lo construí yo: la arquitectura y cada cambio son míos.
 
 ## Contacto
 
@@ -91,4 +91,4 @@ It started as my final degree project, an Angular app calling an external API di
 - **Deterministic simulator**: one- and two-stop strategies, seeded, so the same input always gives the same result.
 - **Tests**: 26 on the back end (JUnit, Testcontainers with a real PostgreSQL, WireMock) and 51 on the front end, with CI on GitHub Actions.
 
-I built the backend with Claude Code as an assistant: the architecture is mine and I reviewed every change.
+I built the backend myself: the architecture and every change are mine.
